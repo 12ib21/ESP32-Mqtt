@@ -1,0 +1,26 @@
+#######################################
+# Syntax Coloring Map for Mqtt
+#######################################
+
+#######################################
+# Datatypes (KEYWORD1)
+#######################################
+Mqtt	KEYWORD1
+MqttClient	KEYWORD1
+MQTT	KEYWORD1
+MQTTClient	KEYWORD1
+
+#######################################
+# Methods and Functions (KEYWORD2)
+#######################################
+begin	KEYWORD2
+startLoopTask	KEYWORD2
+stopLoopTask	KEYWORD2
+reconnect	KEYWORD2
+loop	KEYWORD2
+setClientId	KEYWORD2
+connected	KEYWORD2
+publish	KEYWORD2
+subscribe	KEYWORD2
+state	KEYWORD2
+setCallback	KEYWORD2

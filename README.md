@@ -1,0 +1,98 @@
+# ESP32-Mqtt
+
+A small MQTT client wrapper for ESP32 Arduino projects. It uses
+[PubSubClient](https://github.com/knolleary/pubsubclient) for MQTT communication
+and starts a FreeRTOS task to keep the client loop running and reconnect when
+Wi-Fi is available.
+
+## Requirements
+
+- An ESP32 board using the Arduino framework
+- The PubSubClient library
+- A Wi-Fi network with internet access for the public-broker examples
+
+## Examples
+
+The [`Publish`](examples/Publish/Publish.ino) and
+[`Subscribe`](examples/Subscribe/Subscribe.ino) sketches show how to send and
+receive messages. Set `WIFI_SSID` and `WIFI_PASSWORD` in the sketch before
+uploading. Both examples use the same demo topic; choose a unique topic and
+set it in both sketches to see published messages arrive without colliding
+with other users.
+
+They connect to the [public Eclipse Mosquitto test broker](https://test.mosquitto.org/)
+at `test.mosquitto.org:1883`. No account or broker configuration is needed.
+The examples start the MQTT loop task with `mqtt.begin()` and do not need to
+call `mqtt.loop()` from Arduino's `loop()`.
+
+The [`Password`](examples/Password/Password.ino) example demonstrates broker
+username/password authentication. Replace its broker address and credential
+placeholders with values from a broker that requires authentication; it will
+not work with the unauthenticated public test broker.
+
+### Public broker security
+
+The public broker is shared, unauthenticated, and uses unencrypted MQTT on port
+1883. Other users may see messages or publish to the same topics, and the
+service may be unavailable or change without notice. Do not send passwords,
+personal information, or other sensitive data, and choose a unique topic for
+your tests.
+
+For real projects, use a private broker (self-hosted or managed) with
+authentication, topic access controls, and network restrictions. This wrapper
+currently uses plain `WiFiClient` and does not provide TLS; use a TLS-capable
+client/transport if encrypted connections are required. Simply self-hosting a
+broker does not automatically make a connection secure. The password example
+uses plaintext TCP, so do not use real credentials over an untrusted network.
+Keep real Wi-Fi and MQTT credentials out of source control.
+
+## Quick start
+
+Connect the ESP32 to Wi-Fi before starting the MQTT client:
+
+```cpp
+#include <WiFi.h>
+#include <ESP32-Mqtt.h>
+
+Mqtt mqtt("test.mosquitto.org", 1883);
+
+void setup() {
+  WiFi.begin("YOUR_WIFI_NAME", "YOUR_WIFI_PASSWORD");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(250);
+  }
+
+  mqtt.begin();
+}
+```
+
+For a broker requiring username and password, provide both credentials:
+
+```cpp
+Mqtt mqtt("your-broker.local", 1883, "username", "password");
+```
+
+## Client ID
+
+Set a client ID before calling `begin()` if the broker requires a particular
+ID:
+
+```cpp
+mqtt.setClientId("esp32-meter");
+mqtt.begin();
+```
+
+If no ID is set, the Wi-Fi MAC address is used when connecting.
+
+## API
+
+- `begin()` configures the broker and starts the background loop task.
+- `startLoopTask()` starts the background task if it is not already running.
+- `stopLoopTask()` stops the background task.
+- `reconnect()` attempts a connection when Wi-Fi is connected.
+- `setCallback(callback)` registers a PubSubClient-compatible message callback.
+- `connected()` reports whether the MQTT broker connection is active.
+- `publish(topic, payload)` publishes a text payload and returns success.
+- `subscribe(topic)` subscribes to a topic and returns success.
+- `state()` returns the connection state reported by PubSubClient.
+- `loop()` services the MQTT client; normally the background task calls this.
