@@ -26,7 +26,9 @@ void setup() {
   Serial.println("\nWi-Fi connected");
 
   // Starts the background MQTT loop and automatic reconnect attempts.
-  mqtt.begin();
+  if (!mqtt.begin()) {
+    Serial.println("Failed to start MQTT loop task");
+  }
   Serial.print("Publishing to topic: ");
   Serial.println(MQTT_TOPIC);
 }

@@ -22,5 +22,6 @@ setClientId	KEYWORD2
 connected	KEYWORD2
 publish	KEYWORD2
 subscribe	KEYWORD2
+unsubscribe	KEYWORD2
 state	KEYWORD2
 setCallback	KEYWORD2

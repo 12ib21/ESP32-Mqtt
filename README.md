@@ -57,12 +57,15 @@ Connect the ESP32 to Wi-Fi before starting the MQTT client:
 Mqtt mqtt("test.mosquitto.org", 1883);
 
 void setup() {
+  Serial.begin(115200);
   WiFi.begin("YOUR_WIFI_NAME", "YOUR_WIFI_PASSWORD");
   while (WiFi.status() != WL_CONNECTED) {
     delay(250);
   }
 
-  mqtt.begin();
+  if (!mqtt.begin()) {
+    Serial.println("Failed to start MQTT loop task");
+  }
 }
 ```
 
@@ -79,20 +82,34 @@ ID:
 
 ```cpp
 mqtt.setClientId("esp32-meter");
-mqtt.begin();
+if (!mqtt.begin()) Serial.println("Failed to start MQTT loop task");
 ```
 
 If no ID is set, the Wi-Fi MAC address is used when connecting.
 
 ## API
 
-- `begin()` configures the broker and starts the background loop task.
-- `startLoopTask()` starts the background task if it is not already running.
+- `begin()` configures the broker and starts the background loop task. It
+  returns `false` if the task could not be started.
+- `startLoopTask()` starts the background task if it is not already running
+  and returns `true` if it is running or was started successfully.
 - `stopLoopTask()` stops the background task.
-- `reconnect()` attempts a connection when Wi-Fi is connected.
+- `reconnect()` attempts a connection when Wi-Fi is connected and restores
+  remembered subscriptions.
 - `setCallback(callback)` registers a PubSubClient-compatible message callback.
 - `connected()` reports whether the MQTT broker connection is active.
-- `publish(topic, payload)` publishes a text payload and returns success.
-- `subscribe(topic)` subscribes to a topic and returns success.
+- `publish(topic, payload)` publishes a text payload and reports whether the
+  packet was sent.
+- `subscribe(topic)` remembers the topic. When connected, it attempts to send
+  the subscription immediately and returns whether that packet was sent. If
+  disconnected, it returns `false` but keeps the topic for the next connection.
+  Remembered topics are restored after reconnects; call `subscribe()` again
+  after rebooting the ESP32. This restores subscriptions only; messages sent
+  while disconnected are not replayed by the library. Failed attempts are
+  retried with a one-second delay. PubSubClient does not expose the broker's
+  SUBACK result, so a successful return does not confirm broker authorization.
+- `unsubscribe(topic)` sends an unsubscribe packet when connected and removes
+  the topic from the local registry. It returns whether the packet was sent;
+  when disconnected, it removes the local entry and returns `false`.
 - `state()` returns the connection state reported by PubSubClient.
 - `loop()` services the MQTT client; normally the background task calls this.

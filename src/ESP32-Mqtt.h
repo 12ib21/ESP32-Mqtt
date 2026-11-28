@@ -3,6 +3,8 @@
 #include <Arduino.h>
 #include <WiFi.h>
 #include <PubSubClient.h>
+#include <freertos/semphr.h>
+#include <vector>
 
 class Mqtt {
  public:
@@ -10,8 +12,8 @@ class Mqtt {
   Mqtt(const char* server, uint16_t port, const char* user,
        const char* password);
 
-  void begin();
-  void startLoopTask();
+  bool begin();
+  bool startLoopTask();
   void stopLoopTask();
   bool reconnect();
   void loop();
@@ -20,10 +22,18 @@ class Mqtt {
   bool connected();
   bool publish(const char* topic, const char* payload);
   bool subscribe(const char* topic);
+  bool unsubscribe(const char* topic);
   int state();
   void setCallback(MQTT_CALLBACK_SIGNATURE);
 
  private:
+  struct Subscription {
+    String topic;
+    bool packetSent;
+    bool unsubscribePending;
+    unsigned long retryAt;
+  };
+
   WiFiClient _wifiClient;
   PubSubClient _client;
   const char* _server;
@@ -32,7 +42,14 @@ class Mqtt {
   const char* _password;
   String _clientId;
   TaskHandle_t _taskHandle;
+  bool _stopRequested;
+  std::vector<Subscription> _subscriptions;
+  SemaphoreHandle_t _clientMutex;
 
+  bool markSubscriptionsPending();
+  bool restoreSubscriptions();
+  bool stopRequested();
+  void taskStopped();
   static void loopTask(void* parameter);
 };
 

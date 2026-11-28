@@ -36,20 +36,22 @@ void setup() {
 
   mqtt.setCallback(onMessage);
   // Starts the background MQTT loop and automatic reconnect attempts.
-  mqtt.begin();
+  if (!mqtt.begin()) {
+    Serial.println("Failed to start MQTT loop task");
+  }
 }
 
 void loop() {
-  // Subscriptions are lost on reconnect, so subscribe whenever connected
-  // and retry if a subscription attempt fails.
-  static bool subscribed = false;
-  if (!mqtt.connected()) {
-    subscribed = false;
-  } else if (!subscribed) {
-    subscribed = mqtt.subscribe(MQTT_TOPIC);
-    if (subscribed) {
+  // Wait for the first connection before registering the topic. The library
+  // remembers it and restores it automatically after later reconnects.
+  static bool subscriptionRequested = false;
+  if (!subscriptionRequested && mqtt.connected()) {
+    subscriptionRequested = true;
+    if (mqtt.subscribe(MQTT_TOPIC)) {
       Serial.print("Subscribed to topic: ");
       Serial.println(MQTT_TOPIC);
+    } else {
+      Serial.println("Subscription request failed; library will retry");
     }
   }
 

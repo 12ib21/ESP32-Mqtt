@@ -28,7 +28,9 @@ void setup() {
   Serial.println("\nWi-Fi connected");
 
   // The client task will connect using the configured MQTT credentials.
-  mqtt.begin();
+  if (!mqtt.begin()) {
+    Serial.println("Failed to start MQTT loop task");
+  }
 }
 
 void loop() {
