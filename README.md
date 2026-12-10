@@ -30,6 +30,11 @@ username/password authentication. Replace its broker address and credential
 placeholders with values from a broker that requires authentication; it will
 not work with the unauthenticated public test broker.
 
+The [`LWT`](examples/LWT/LWT.ino) example demonstrates a Last Will and
+Testament: it calls `setWill()` before `begin()` so the broker publishes an
+"offline" notice if the device disconnects ungracefully, and shows the
+optional `clearWill()` call to withdraw the will.
+
 ### Public broker security
 
 The public broker is shared, unauthenticated, and uses unencrypted MQTT on port
