@@ -155,6 +155,7 @@ void Mqtt::loop() {
 }
 
 void Mqtt::setClientId(const char* clientId) {
+  if (clientId == nullptr) return;
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _clientId = clientId;
 }
@@ -320,6 +321,8 @@ int Mqtt::state() {
 bool Mqtt::setWill(const char* topic, const char* payload, bool retain,
                    uint8_t qos) {
   if (topic == nullptr || topic[0] == '\0') return false;
+  RecursiveMutexGuard lock(_clientMutex);
+  if (!lock) return false;
   _willTopic = topic;
   _willPayload = payload ? payload : "";
   _willRetain = retain;

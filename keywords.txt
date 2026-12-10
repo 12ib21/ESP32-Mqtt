@@ -30,3 +30,8 @@ clearWill	KEYWORD2
 setConnectionStateCallback	KEYWORD2
 setReconnectInterval	KEYWORD2
 setCleanSession	KEYWORD2
+isConnecting	KEYWORD2
+setTaskStackSize	KEYWORD2
+setBufferSize	KEYWORD2
+setKeepAlive	KEYWORD2
+setSocketTimeout	KEYWORD2
