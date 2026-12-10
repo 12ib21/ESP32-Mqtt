@@ -120,6 +120,9 @@ If no ID is set, the Wi-Fi MAC address is used when connecting.
   if the client disconnects ungracefully, the broker publishes `payload` to
   `topic` (with the given retain and QoS). Call before `begin()` or anytime;
   it takes effect on the next (re)connect.
+- `clearWill()` removes a previously set Last Will and Testament. After
+  calling it, no will message is sent to the broker on the next (re)connect.
+  Safe to call at any time; calling it before `setWill()` is a no-op.
 - `setConnectionStateCallback(callback)` registers a function called with
   `true`/`false` whenever the broker connection transitions between connected
   and disconnected.
