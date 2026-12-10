@@ -39,6 +39,16 @@ The [`Binary`](examples/Binary/Binary.ino) example demonstrates publishing
 raw binary payloads with `publish(topic, payload, length, retain)`, sending a
 packed sensor reading as bytes instead of a text string.
 
+The [`Complete`](examples/Complete/Complete.ino) example combines the core
+features in one sketch: client ID, clean session, reconnect interval, Last
+Will, connection-state callback, message callback, retained publish, and QoS
+1 subscribe — with state/isConnecting diagnostics.
+
+The [`Advanced`](examples/Advanced/Advanced.ino) example demonstrates the
+tuning APIs: task stack size, buffer size, keep-alive, socket timeout, clean
+session, binary publish, state() monitoring, and the stopLoopTask()/begin()
+lifecycle.
+
 ### Public broker security
 
 The public broker is shared, unauthenticated, and uses unencrypted MQTT on port
