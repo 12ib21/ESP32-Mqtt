@@ -67,3 +67,4 @@ rework the wrapper around it.
   - Added isSubscribed(topic): best-available local subscription state
   - Documented SUBACK limitation: PubSubClient 2.8.0 does not expose SUBACK,
     so broker acceptance of a subscribe cannot be confirmed at the protocol level.
+- v1.5.0 (released): disconnect() and isSubscribed() API; reconnect-loop hardening.
