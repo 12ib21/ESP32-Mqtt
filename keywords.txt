@@ -31,6 +31,8 @@ setConnectionStateCallback	KEYWORD2
 setReconnectInterval	KEYWORD2
 setCleanSession	KEYWORD2
 isConnecting	KEYWORD2
+disconnect	KEYWORD2
+isSubscribed	KEYWORD2
 setTaskStackSize	KEYWORD2
 setBufferSize	KEYWORD2
 setKeepAlive	KEYWORD2

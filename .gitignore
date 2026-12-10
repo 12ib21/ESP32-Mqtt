@@ -1,0 +1,3 @@
+# PlatformIO local build artifacts
+.pio/
+ci-build/
