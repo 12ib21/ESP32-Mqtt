@@ -34,6 +34,11 @@ class Mqtt {
   bool setWill(const char* topic, const char* payload, bool retain = false,
                uint8_t qos = 0);
 
+  // Connection state change callback: fired whenever the broker connection
+  // transitions between connected and disconnected.
+  typedef void (*ConnectionStateCallback)(bool connected);
+  void setConnectionStateCallback(ConnectionStateCallback callback);
+
  private:
   // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
   // library works reliably on Arduino builds where exceptions are disabled.
@@ -67,6 +72,10 @@ class Mqtt {
   bool _willRetain;
   uint8_t _willQos;
   bool _willSet;
+
+  // Connection state callback
+  ConnectionStateCallback _connectionStateCallback;
+  bool _wasConnected;
 
   bool markSubscriptionsPending();
   bool restoreSubscriptions();

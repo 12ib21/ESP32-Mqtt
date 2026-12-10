@@ -33,6 +33,8 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _willRetain(false),
       _willQos(0),
       _willSet(false),
+      _connectionStateCallback(nullptr),
+      _wasConnected(false),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -49,6 +51,8 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _willRetain(false),
       _willQos(0),
       _willSet(false),
+      _connectionStateCallback(nullptr),
+      _wasConnected(false),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::~Mqtt() {
@@ -297,6 +301,11 @@ bool Mqtt::setWill(const char* topic, const char* payload, bool retain,
   return true;
 }
 
+void Mqtt::setConnectionStateCallback(ConnectionStateCallback callback) {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (lock) _connectionStateCallback = callback;
+}
+
 void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _client.setCallback(callback);
@@ -320,7 +329,22 @@ void Mqtt::loopTask(void* parameter) {
   unsigned long nextReconnectAt = 0;
 
   while (!mqtt->stopRequested()) {
-    if (mqtt->connected()) {
+    const bool connected = mqtt->connected();
+    if (connected && !mqtt->_wasConnected) {
+      mqtt->_wasConnected = true;
+      RecursiveMutexGuard lock(mqtt->_clientMutex);
+      if (lock && mqtt->_connectionStateCallback) {
+        mqtt->_connectionStateCallback(true);
+      }
+    } else if (!connected && mqtt->_wasConnected) {
+      mqtt->_wasConnected = false;
+      RecursiveMutexGuard lock(mqtt->_clientMutex);
+      if (lock && mqtt->_connectionStateCallback) {
+        mqtt->_connectionStateCallback(false);
+      }
+    }
+
+    if (connected) {
       mqtt->loop();
       if (!mqtt->stopRequested()) mqtt->restoreSubscriptions();
     } else if (static_cast<long>(millis() - nextReconnectAt) >= 0) {
@@ -332,6 +356,7 @@ void Mqtt::loopTask(void* parameter) {
     vTaskDelay(10 / portTICK_PERIOD_MS);
   }
 
+  mqtt->_wasConnected = false;
   mqtt->taskStopped();
   vTaskDelete(nullptr);
 }
