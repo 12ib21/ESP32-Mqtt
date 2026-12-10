@@ -59,3 +59,11 @@ rework the wrapper around it.
 
 ## Decision log
 - v1.3.0: Documented QoS 0 limitation in README; deferred Option B to this todo.md.
+- v1.4.1 (unreleased): Hardened the reconnect loop
+  - Read _connectionStateCallback under the mutex in loopTask() (data-race fix)
+  - Capped stopLoopTask() task-exit wait at 5 s (no indefinite block)
+  - Only (re)subscribe while connected in restoreSubscriptionsLocked()
+  - Added disconnect(): graceful DISCONNECT, no Last Will, suppresses auto-reconnect
+  - Added isSubscribed(topic): best-available local subscription state
+  - Documented SUBACK limitation: PubSubClient 2.8.0 does not expose SUBACK,
+    so broker acceptance of a subscribe cannot be confirmed at the protocol level.

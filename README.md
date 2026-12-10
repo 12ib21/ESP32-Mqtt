@@ -192,3 +192,13 @@ handshakes and message-state tracking.
   and disconnected.
 - `setReconnectInterval(milliseconds)` sets how long to wait between reconnect
   attempts when the broker is unreachable. Defaults to 5000 ms.
+- `disconnect()` gracefully disconnects from the broker. It sends an MQTT
+  DISCONNECT packet, does NOT trigger the Last Will, and suppresses automatic
+  reconnection until `reconnect()` or `begin()` is called again. Safe to call
+  when already disconnected (no-op).
+- `isSubscribed(topic)` reports whether the topic is remembered and the
+  SUBSCRIBE packet was sent while the connection is up. NOTE: PubSubClient
+  2.8.0 does not expose SUBACK, so broker acceptance of a subscription cannot
+  be confirmed at the protocol level; this returns the best available local
+  state (packet sent + connection up). Remembered topics are restored
+  automatically after reconnects.
