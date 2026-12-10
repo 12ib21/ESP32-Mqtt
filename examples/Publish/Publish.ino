@@ -39,8 +39,10 @@ void loop() {
     lastPublish = millis();
 
     String payload = "Hello from ESP32; uptime ms = " + String(millis());
-    if (mqtt.publish(MQTT_TOPIC, payload.c_str())) {
-      Serial.println("Message published");
+    // Publish with retain=true so new subscribers immediately receive the
+    // last known value even if they connect after this message was sent.
+    if (mqtt.publish(MQTT_TOPIC, payload.c_str(), true)) {
+      Serial.println("Message published (retained)");
     } else {
       // The background task may still be connecting; the next publish retries.
       Serial.println("Publish failed; will try again");

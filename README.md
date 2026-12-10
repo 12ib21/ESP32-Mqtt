@@ -99,7 +99,10 @@ If no ID is set, the Wi-Fi MAC address is used when connecting.
 - `setCallback(callback)` registers a PubSubClient-compatible message callback.
 - `connected()` reports whether the MQTT broker connection is active.
 - `publish(topic, payload)` publishes a text payload and reports whether the
-  packet was sent.
+  packet was sent. The retain flag defaults to `false`.
+- `publish(topic, payload, retain)` publishes a text payload with an explicit
+  retain flag. When `retain` is `true`, the broker keeps the last message on
+  the topic and delivers it to new subscribers.
 - `subscribe(topic)` remembers the topic. When connected, it attempts to send
   the subscription immediately and returns whether that packet was sent. If
   disconnected, it returns `false` but keeps the topic for the next connection.
@@ -113,3 +116,10 @@ If no ID is set, the Wi-Fi MAC address is used when connecting.
   when disconnected, it removes the local entry and returns `false`.
 - `state()` returns the connection state reported by PubSubClient.
 - `loop()` services the MQTT client; normally the background task calls this.
+- `setWill(topic, payload, retain, qos)` configures a Last Will and Testament:
+  if the client disconnects ungracefully, the broker publishes `payload` to
+  `topic` (with the given retain and QoS). Call before `begin()` or anytime;
+  it takes effect on the next (re)connect.
+- `setConnectionStateCallback(callback)` registers a function called with
+  `true`/`false` whenever the broker connection transitions between connected
+  and disconnected.
