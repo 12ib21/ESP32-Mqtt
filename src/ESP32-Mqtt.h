@@ -68,6 +68,10 @@ class Mqtt {
   // Call before begin() or anytime; takes effect on the next (re)connect.
   void setCleanSession(bool cleanSession);
 
+  // Returns true while a reconnect attempt is actively in progress (inside
+  // reconnect()). Useful for showing a "connecting…" state in UI code.
+  bool isConnecting();
+
  private:
   // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
   // library works reliably on Arduino builds where exceptions are disabled.
@@ -113,8 +117,17 @@ class Mqtt {
   // Clean session flag
   bool _cleanSession;
 
+  // True while reconnect() is actively attempting a connect().
+  bool _connecting;
+
   bool markSubscriptionsPending();
   bool restoreSubscriptions();
+
+  // Internal variants that assume the client mutex is already held. Used by
+  // reconnect() to avoid redundant recursive-mutex acquisitions.
+  bool markSubscriptionsPendingLocked();
+  bool restoreSubscriptionsLocked();
+
   bool stopRequested();
   void taskStopped();
   static void loopTask(void* parameter);

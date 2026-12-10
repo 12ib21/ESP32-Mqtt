@@ -37,6 +37,7 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _wasConnected(false),
       _reconnectInterval(5000),
       _cleanSession(true),
+      _connecting(false),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -57,6 +58,7 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _wasConnected(false),
       _reconnectInterval(5000),
       _cleanSession(true),
+      _connecting(false),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::~Mqtt() {
@@ -117,10 +119,11 @@ void Mqtt::stopLoopTask() {
 bool Mqtt::reconnect() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
-  if (_client.connected()) return restoreSubscriptions();
+  if (_client.connected()) return restoreSubscriptionsLocked();
   if (WiFi.status() != WL_CONNECTED) return false;
   if (_clientId.length() == 0) _clientId = WiFi.macAddress();
 
+  _connecting = true;
   bool connected;
   if (_willSet) {
     if (_user != nullptr && _password != nullptr) {
@@ -137,10 +140,11 @@ bool Mqtt::reconnect() {
   } else {
     connected = _client.connect(_clientId.c_str());
   }
+  _connecting = false;
 
   if (!connected) return false;
-  if (!markSubscriptionsPending()) return false;
-  return restoreSubscriptions();
+  if (!markSubscriptionsPendingLocked()) return false;
+  return restoreSubscriptionsLocked();
 }
 
 void Mqtt::loop() {
@@ -253,7 +257,10 @@ bool Mqtt::unsubscribe(const char* topic) {
 bool Mqtt::markSubscriptionsPending() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
+  return markSubscriptionsPendingLocked();
+}
 
+bool Mqtt::markSubscriptionsPendingLocked() {
   for (size_t index = 0; index < _subscriptionCount; ++index) {
     _subscriptions[index].packetSent = false;
     _subscriptions[index].retryAt = 0;
@@ -265,7 +272,10 @@ bool Mqtt::markSubscriptionsPending() {
 bool Mqtt::restoreSubscriptions() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
+  return restoreSubscriptionsLocked();
+}
 
+bool Mqtt::restoreSubscriptionsLocked() {
   bool allPacketsSent = _client.connected();
   if (allPacketsSent) {
     for (size_t index = 0; index < _subscriptionCount;) {
