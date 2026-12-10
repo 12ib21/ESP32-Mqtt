@@ -131,3 +131,5 @@ If no ID is set, the Wi-Fi MAC address is used when connecting.
 - `setConnectionStateCallback(callback)` registers a function called with
   `true`/`false` whenever the broker connection transitions between connected
   and disconnected.
+- `setReconnectInterval(milliseconds)` sets how long to wait between reconnect
+  attempts when the broker is unreachable. Defaults to 5000 ms.

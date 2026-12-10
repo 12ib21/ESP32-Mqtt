@@ -28,3 +28,4 @@ setCallback	KEYWORD2
 setWill	KEYWORD2
 clearWill	KEYWORD2
 setConnectionStateCallback	KEYWORD2
+setReconnectInterval	KEYWORD2

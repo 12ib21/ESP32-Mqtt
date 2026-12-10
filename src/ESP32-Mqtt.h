@@ -44,6 +44,11 @@ class Mqtt {
   typedef void (*ConnectionStateCallback)(bool connected);
   void setConnectionStateCallback(ConnectionStateCallback callback);
 
+  // Sets how long to wait between reconnect attempts when the broker is
+  // unreachable. Defaults to 5000 ms. Call before begin() or anytime; the
+  // new interval takes effect on the next reconnect attempt.
+  void setReconnectInterval(unsigned long milliseconds);
+
  private:
   // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
   // library works reliably on Arduino builds where exceptions are disabled.
@@ -81,6 +86,9 @@ class Mqtt {
   // Connection state callback
   ConnectionStateCallback _connectionStateCallback;
   bool _wasConnected;
+
+  // Reconnect interval
+  unsigned long _reconnectInterval;
 
   bool markSubscriptionsPending();
   bool restoreSubscriptions();

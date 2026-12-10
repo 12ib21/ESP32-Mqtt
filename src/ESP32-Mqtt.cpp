@@ -35,6 +35,7 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _willSet(false),
       _connectionStateCallback(nullptr),
       _wasConnected(false),
+      _reconnectInterval(5000),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -53,6 +54,7 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _willSet(false),
       _connectionStateCallback(nullptr),
       _wasConnected(false),
+      _reconnectInterval(5000),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::~Mqtt() {
@@ -312,6 +314,11 @@ void Mqtt::clearWill() {
   }
 }
 
+void Mqtt::setReconnectInterval(unsigned long milliseconds) {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (lock) _reconnectInterval = milliseconds;
+}
+
 void Mqtt::setConnectionStateCallback(ConnectionStateCallback callback) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _connectionStateCallback = callback;
@@ -360,7 +367,7 @@ void Mqtt::loopTask(void* parameter) {
       if (!mqtt->stopRequested()) mqtt->restoreSubscriptions();
     } else if (static_cast<long>(millis() - nextReconnectAt) >= 0) {
       mqtt->reconnect();
-      nextReconnectAt = millis() + 5000;
+      nextReconnectAt = millis() + mqtt->_reconnectInterval;
     }
 
     if (mqtt->stopRequested()) break;
