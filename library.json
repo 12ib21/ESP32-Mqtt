@@ -1,6 +1,6 @@
 {
   "name": "ESP32-Mqtt",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "ESP32 MQTT client with automatic reconnection and subscription recovery",
   "keywords": "mqtt, pubsub, iot, esp32, wifi, last-will, retain, connection-state",
   "repository": {
