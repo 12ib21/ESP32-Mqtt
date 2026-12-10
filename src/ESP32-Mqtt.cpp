@@ -145,6 +145,14 @@ bool Mqtt::reconnect() {
   _connecting = false;
 
   if (!connected) return false;
+  // Re-establish every remembered subscription after reconnect, regardless of
+  // cleanSession:
+  //   - cleanSession=true: broker cleared all subscriptions on disconnect, so
+  //     we MUST re-subscribe or the topics are lost.
+  //   - cleanSession=false: broker remembers subscriptions across reconnects,
+  //     but re-subscribing is harmless (SUBSCRIBE for an already-known topic is
+  //     idempotent per MQTT 3.1.2) and protects against broker restarts or
+  //     session expiry where the broker may have forgotten them.
   if (!markSubscriptionsPendingLocked()) return false;
   return restoreSubscriptionsLocked();
 }
@@ -428,6 +436,12 @@ void Mqtt::loopTask(void* parameter) {
 
     if (connected) {
       mqtt->loop();
+      // Restore any subscriptions that failed to send earlier (marked with
+      // retryAt in the past) and re-confirm all remembered subscriptions.
+      // Runs every loop iteration while connected so subscriptions recover
+      // even if an earlier SUBSCRIBE packet was lost. This happens regardless
+      // of cleanSession: with cleanSession=false the broker remembers topics,
+      // but re-subscribing is idempotent and guards against broker restarts.
       if (!mqtt->stopRequested()) mqtt->restoreSubscriptions();
     } else if (static_cast<long>(millis() - nextReconnectAt) >= 0) {
       mqtt->reconnect();
