@@ -59,8 +59,13 @@ class Mqtt {
   // Sets whether the broker starts a clean session on connect. When `true`
   // (default), the broker does not remember subscriptions or queued messages
   // across disconnects. When `false`, the broker resumes the session and
-  // delivers missed messages on reconnect. Call before begin() or anytime;
-  // takes effect on the next (re)connect.
+  // delivers missed messages on reconnect.
+  //
+  // IMPORTANT: PubSubClient 2.8.0 only exposes the clean-session flag on its
+  // will-aware connect() overload (8 arguments). This means `setCleanSession()`
+  // only takes effect when a Last Will is also configured via `setWill()`.
+  // Without a will, the clean-session flag is silently ignored by PubSubClient.
+  // Call before begin() or anytime; takes effect on the next (re)connect.
   void setCleanSession(bool cleanSession);
 
  private:

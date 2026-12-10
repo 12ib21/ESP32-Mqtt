@@ -226,10 +226,10 @@ bool Mqtt::unsubscribe(const char* topic) {
 
   if (!_client.connected()) {
     if (index < _subscriptionCount) {
-      for (size_t move = index + 1; move < _subscriptionCount; ++move) {
-        _subscriptions[move - 1] = _subscriptions[move];
-      }
-      --_subscriptionCount;
+      Subscription& subscription = _subscriptions[index];
+      subscription.unsubscribePending = true;
+      subscription.packetSent = false;
+      subscription.retryAt = millis() + 1000;
     }
     return false;
   }
@@ -349,6 +349,8 @@ void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE) {
 
 bool Mqtt::stopRequested() {
   RecursiveMutexGuard lock(_clientMutex);
+  // Fail-safe: if we can't acquire the mutex (deadlock, priority inversion),
+  // assume we should stop rather than risk running with inconsistent state.
   return !lock || _stopRequested;
 }
 
