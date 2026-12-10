@@ -28,6 +28,12 @@ class Mqtt {
   int state();
   void setCallback(MQTT_CALLBACK_SIGNATURE);
 
+  // Last Will and Testament: stored here and applied to PubSubClient on every
+  // reconnect attempt, before connect(). Call before begin() or anytime; the
+  // will only takes effect at the next (re)connect.
+  bool setWill(const char* topic, const char* payload, bool retain = false,
+               uint8_t qos = 0);
+
  private:
   // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
   // library works reliably on Arduino builds where exceptions are disabled.
@@ -54,6 +60,13 @@ class Mqtt {
   Subscription _subscriptions[kMaxSubscriptions];
   size_t _subscriptionCount;
   SemaphoreHandle_t _clientMutex;
+
+  // Last Will and Testament
+  String _willTopic;
+  String _willPayload;
+  bool _willRetain;
+  uint8_t _willQos;
+  bool _willSet;
 
   bool markSubscriptionsPending();
   bool restoreSubscriptions();

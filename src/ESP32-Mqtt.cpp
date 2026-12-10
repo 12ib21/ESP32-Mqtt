@@ -30,6 +30,9 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _taskHandle(nullptr),
       _stopRequested(false),
       _subscriptionCount(0),
+      _willRetain(false),
+      _willQos(0),
+      _willSet(false),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -43,6 +46,9 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _taskHandle(nullptr),
       _stopRequested(false),
       _subscriptionCount(0),
+      _willRetain(false),
+      _willQos(0),
+      _willSet(false),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::~Mqtt() {
@@ -108,7 +114,17 @@ bool Mqtt::reconnect() {
   if (_clientId.length() == 0) _clientId = WiFi.macAddress();
 
   bool connected;
-  if (_user != nullptr && _password != nullptr) {
+  if (_willSet) {
+    if (_user != nullptr && _password != nullptr) {
+      connected = _client.connect(_clientId.c_str(), _user, _password,
+                                  _willTopic.c_str(), _willQos, _willRetain,
+                                  _willPayload.c_str());
+    } else {
+      connected = _client.connect(_clientId.c_str(), _willTopic.c_str(),
+                                  _willQos, _willRetain,
+                                  _willPayload.c_str());
+    }
+  } else if (_user != nullptr && _password != nullptr) {
     connected = _client.connect(_clientId.c_str(), _user, _password);
   } else {
     connected = _client.connect(_clientId.c_str());
@@ -268,6 +284,17 @@ bool Mqtt::restoreSubscriptions() {
 int Mqtt::state() {
   RecursiveMutexGuard lock(_clientMutex);
   return lock ? _client.state() : MQTT_DISCONNECTED;
+}
+
+bool Mqtt::setWill(const char* topic, const char* payload, bool retain,
+                   uint8_t qos) {
+  if (topic == nullptr || topic[0] == '\0') return false;
+  _willTopic = topic;
+  _willPayload = payload ? payload : "";
+  _willRetain = retain;
+  _willQos = qos;
+  _willSet = true;
+  return true;
 }
 
 void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE) {
