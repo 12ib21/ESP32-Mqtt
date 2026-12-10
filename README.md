@@ -35,6 +35,10 @@ Testament: it calls `setWill()` before `begin()` so the broker publishes an
 "offline" notice if the device disconnects ungracefully, and shows the
 optional `clearWill()` call to withdraw the will.
 
+The [`Binary`](examples/Binary/Binary.ino) example demonstrates publishing
+raw binary payloads with `publish(topic, payload, length, retain)`, sending a
+packed sensor reading as bytes instead of a text string.
+
 ### Public broker security
 
 The public broker is shared, unauthenticated, and uses unencrypted MQTT on port
@@ -108,6 +112,10 @@ If no ID is set, the Wi-Fi MAC address is used when connecting.
 - `publish(topic, payload, retain)` publishes a text payload with an explicit
   retain flag. When `retain` is `true`, the broker keeps the last message on
   the topic and delivers it to new subscribers.
+- `publish(topic, payload, length, retain)` publishes a raw binary payload of
+  `length` bytes. The payload is not required to be null-terminated, so this
+  works for structs, sensor readings, or any binary data. The retain flag
+  defaults to `false`.
 - `subscribe(topic)` remembers the topic. When connected, it attempts to send
   the subscription immediately and returns whether that packet was sent. If
   disconnected, it returns `false` but keeps the topic for the next connection.

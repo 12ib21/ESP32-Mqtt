@@ -23,6 +23,13 @@ class Mqtt {
   bool connected();
   bool publish(const char* topic, const char* payload);
   bool publish(const char* topic, const char* payload, bool retain);
+
+  // Publishes a raw binary payload. `length` bytes are sent; the payload is
+  // not required to be null-terminated, so this works for structs, sensor
+  // readings, or any binary data. The retain flag defaults to `false`.
+  bool publish(const char* topic, const uint8_t* payload, size_t length,
+               bool retain = false);
+
   bool subscribe(const char* topic);
   bool unsubscribe(const char* topic);
   int state();

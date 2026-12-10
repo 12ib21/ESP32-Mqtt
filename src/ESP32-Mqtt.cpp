@@ -166,6 +166,16 @@ bool Mqtt::publish(const char* topic, const char* payload, bool retain) {
   return lock && _client.publish(topic, payload, retain);
 }
 
+bool Mqtt::publish(const char* topic, const uint8_t* payload, size_t length,
+                   bool retain) {
+  if (topic == nullptr || topic[0] == '\0' || payload == nullptr ||
+      length == 0) {
+    return false;
+  }
+  RecursiveMutexGuard lock(_clientMutex);
+  return lock && _client.publish(topic, payload, length, retain);
+}
+
 bool Mqtt::subscribe(const char* topic) {
   if (topic == nullptr || topic[0] == '\0') return false;
   RecursiveMutexGuard lock(_clientMutex);
