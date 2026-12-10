@@ -135,9 +135,13 @@ bool Mqtt::connected() {
 }
 
 bool Mqtt::publish(const char* topic, const char* payload) {
+  return publish(topic, payload, false);
+}
+
+bool Mqtt::publish(const char* topic, const char* payload, bool retain) {
   if (topic == nullptr || topic[0] == '\0' || payload == nullptr) return false;
   RecursiveMutexGuard lock(_clientMutex);
-  return lock && _client.publish(topic, payload);
+  return lock && _client.publish(topic, payload, retain);
 }
 
 bool Mqtt::subscribe(const char* topic) {
@@ -266,7 +270,7 @@ int Mqtt::state() {
   return lock ? _client.state() : MQTT_DISCONNECTED;
 }
 
-void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE callback) {
+void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _client.setCallback(callback);
 }

@@ -22,6 +22,7 @@ class Mqtt {
 
   bool connected();
   bool publish(const char* topic, const char* payload);
+  bool publish(const char* topic, const char* payload, bool retain);
   bool subscribe(const char* topic);
   bool unsubscribe(const char* topic);
   int state();
