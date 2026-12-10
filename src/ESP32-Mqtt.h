@@ -72,6 +72,19 @@ class Mqtt {
   // reconnect()). Useful for showing a "connecting…" state in UI code.
   bool isConnecting();
 
+  // Gracefully disconnect from the broker. Sends an MQTT DISCONNECT packet,
+  // does not trigger the Last Will, and suppresses automatic reconnection
+  // until reconnect() or begin() is called again. Safe to call when already
+  // disconnected (no-op).
+  void disconnect();
+
+  // Returns true if the topic is in the local subscription registry and the
+  // SUBSCRIBE packet has been sent while the connection is up. NOTE: PubSubClient
+  // 2.8.0 does not expose SUBACK, so this cannot confirm broker acceptance at
+  // the protocol level; it reports the best available local state (packet sent
+  // + connection up). Subscriptions are restored automatically after reconnects.
+  bool isSubscribed(const char* topic);
+
   // Sets the FreeRTOS stack size (in bytes) for the background MQTT task.
   // Defaults to 4096. Increase if your callback does heavy work (JSON parsing,
   // extensive Serial printing, etc.). Must be called before begin().
@@ -132,6 +145,10 @@ class Mqtt {
   // True while reconnect() is actively attempting a connect().
   bool _connecting;
 
+  // True after a deliberate disconnect(); suppresses automatic reconnection
+  // until reconnect() or begin() is called again.
+  bool _disconnectRequested;
+
   // Stack size (bytes) for the background MQTT task.
   size_t _taskStackSize;
 
@@ -144,6 +161,9 @@ class Mqtt {
   bool restoreSubscriptionsLocked();
 
   bool stopRequested();
+  // True after disconnect() was called; suppresses automatic reconnection
+  // until reconnect() or begin() is called again.
+  bool disconnectRequested();
   void taskStopped();
   static void loopTask(void* parameter);
 };

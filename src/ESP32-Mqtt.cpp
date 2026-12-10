@@ -38,6 +38,7 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _reconnectInterval(5000),
       _cleanSession(true),
       _connecting(false),
+      _disconnectRequested(false),
       _taskStackSize(4096),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
@@ -60,6 +61,7 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _reconnectInterval(5000),
       _cleanSession(true),
       _connecting(false),
+      _disconnectRequested(false),
       _taskStackSize(4096),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
@@ -85,6 +87,7 @@ bool Mqtt::startLoopTask() {
   if (_taskHandle != nullptr) return !_stopRequested;
 
   _stopRequested = false;
+  _disconnectRequested = false;
   TaskHandle_t taskHandle = nullptr;
   if (xTaskCreate(loopTask, "mqttLoop", _taskStackSize, this, 3, &taskHandle) == pdPASS) {
     _taskHandle = taskHandle;
@@ -112,15 +115,27 @@ void Mqtt::stopLoopTask() {
   }
 
   // Wait for the background task to actually exit before returning, so callers
-  // (e.g. the destructor) can safely destroy the object afterwards.
-  while (_taskHandle != nullptr) {
+  // (e.g. the destructor) can safely destroy the object afterwards. Cap the
+  // wait so a stuck task (e.g. blocked inside PubSubClient) cannot hang
+  // stopLoopTask() — and thus the destructor — indefinitely.
+  const unsigned long stopWaitMs = 5000;
+  const unsigned long stopWaitStart = millis();
+  while (_taskHandle != nullptr &&
+         static_cast<long>(millis() - stopWaitStart) < static_cast<long>(stopWaitMs)) {
     vTaskDelay(10 / portTICK_PERIOD_MS);
+  }
+  if (_taskHandle != nullptr) {
+    // Timed out: the task did not signal exit. Log and let it clean itself up
+    // via taskStopped() on its next cycle rather than deadlocking here.
+    Serial.println(F("MQTT: loop task did not exit in time"));
   }
 }
 
 bool Mqtt::reconnect() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
+  // An explicit reconnect() cancels a prior deliberate disconnect().
+  _disconnectRequested = false;
   if (_client.connected()) return restoreSubscriptionsLocked();
   if (WiFi.status() != WL_CONNECTED) return false;
   if (_clientId.length() == 0) _clientId = WiFi.macAddress();
@@ -171,6 +186,13 @@ void Mqtt::setClientId(const char* clientId) {
 bool Mqtt::connected() {
   RecursiveMutexGuard lock(_clientMutex);
   return lock && _client.connected();
+}
+
+void Mqtt::disconnect() {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (!lock) return;
+  _disconnectRequested = true;
+  _client.disconnect();
 }
 
 bool Mqtt::publish(const char* topic, const char* payload) {
@@ -265,6 +287,21 @@ bool Mqtt::unsubscribe(const char* topic) {
   return packetSent;
 }
 
+bool Mqtt::isSubscribed(const char* topic) {
+  if (topic == nullptr || topic[0] == '\0') return false;
+  RecursiveMutexGuard lock(_clientMutex);
+  if (!lock) return false;
+  for (size_t index = 0; index < _subscriptionCount; ++index) {
+    if (_subscriptions[index].topic == topic) {
+      // Best available signal: SUBSCRIBE packet sent and connection currently
+      // up. NOTE: PubSubClient 2.8.0 does not expose SUBACK, so broker
+      // acceptance cannot be confirmed at the protocol level.
+      return _subscriptions[index].packetSent && _client.connected();
+    }
+  }
+  return false;
+}
+
 bool Mqtt::markSubscriptionsPending() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
@@ -309,8 +346,13 @@ bool Mqtt::restoreSubscriptionsLocked() {
 
       if (!subscription.packetSent &&
           static_cast<long>(millis() - subscription.retryAt) >= 0) {
-        subscription.packetSent =
-            _client.subscribe(subscription.topic.c_str(), subscription.qos);
+        // Only attempt to (re)subscribe while connected; when offline the
+        // topic stays in the registry and restoreSubscriptions() retries
+        // automatically once reconnect() brings the connection back up.
+        if (_client.connected()) {
+          subscription.packetSent =
+              _client.subscribe(subscription.topic.c_str(), subscription.qos);
+        }
         subscription.retryAt = subscription.packetSent ? 0 : millis() + 1000;
       }
       allPacketsSent = allPacketsSent && subscription.packetSent;
@@ -406,6 +448,13 @@ bool Mqtt::stopRequested() {
   return !lock || _stopRequested;
 }
 
+bool Mqtt::disconnectRequested() {
+  RecursiveMutexGuard lock(_clientMutex);
+  // Fail-safe: if we can't acquire the mutex, assume we are NOT in a
+  // deliberate disconnect so reconnection is not spuriously suppressed.
+  return lock && _disconnectRequested;
+}
+
 void Mqtt::taskStopped() {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock && _taskHandle == xTaskGetCurrentTaskHandle()) {
@@ -422,16 +471,20 @@ void Mqtt::loopTask(void* parameter) {
     const bool connected = mqtt->connected();
     if (connected && !mqtt->_wasConnected) {
       mqtt->_wasConnected = true;
-      RecursiveMutexGuard lock(mqtt->_clientMutex);
-      if (lock && mqtt->_connectionStateCallback) {
-        mqtt->_connectionStateCallback(true);
+      ConnectionStateCallback cb = nullptr;
+      {
+        RecursiveMutexGuard lock(mqtt->_clientMutex);
+        if (lock) cb = mqtt->_connectionStateCallback;
       }
+      if (cb) cb(true);
     } else if (!connected && mqtt->_wasConnected) {
       mqtt->_wasConnected = false;
-      RecursiveMutexGuard lock(mqtt->_clientMutex);
-      if (lock && mqtt->_connectionStateCallback) {
-        mqtt->_connectionStateCallback(false);
+      ConnectionStateCallback cb = nullptr;
+      {
+        RecursiveMutexGuard lock(mqtt->_clientMutex);
+        if (lock) cb = mqtt->_connectionStateCallback;
       }
+      if (cb) cb(false);
     }
 
     if (connected) {
@@ -443,7 +496,8 @@ void Mqtt::loopTask(void* parameter) {
       // of cleanSession: with cleanSession=false the broker remembers topics,
       // but re-subscribing is idempotent and guards against broker restarts.
       if (!mqtt->stopRequested()) mqtt->restoreSubscriptions();
-    } else if (static_cast<long>(millis() - nextReconnectAt) >= 0) {
+    } else if (!mqtt->disconnectRequested() &&
+               static_cast<long>(millis() - nextReconnectAt) >= 0) {
       mqtt->reconnect();
       nextReconnectAt = millis() + mqtt->_reconnectInterval;
     }
