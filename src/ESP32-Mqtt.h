@@ -4,13 +4,14 @@
 #include <WiFi.h>
 #include <PubSubClient.h>
 #include <freertos/semphr.h>
-#include <vector>
 
 class Mqtt {
  public:
   Mqtt(const char* server, uint16_t port);
   Mqtt(const char* server, uint16_t port, const char* user,
        const char* password);
+
+  ~Mqtt();
 
   bool begin();
   bool startLoopTask();
@@ -27,6 +28,12 @@ class Mqtt {
   void setCallback(MQTT_CALLBACK_SIGNATURE);
 
  private:
+  // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
+  // library works reliably on Arduino builds where exceptions are disabled.
+  // 32 entries cost only ~1.5 KB of RAM on ESP32; raise this if you need more
+  // topics and can spare the memory.
+  static const size_t kMaxSubscriptions = 32;
+
   struct Subscription {
     String topic;
     bool packetSent;
@@ -43,7 +50,8 @@ class Mqtt {
   String _clientId;
   TaskHandle_t _taskHandle;
   bool _stopRequested;
-  std::vector<Subscription> _subscriptions;
+  Subscription _subscriptions[kMaxSubscriptions];
+  size_t _subscriptionCount;
   SemaphoreHandle_t _clientMutex;
 
   bool markSubscriptionsPending();

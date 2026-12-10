@@ -29,7 +29,7 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _clientId(),
       _taskHandle(nullptr),
       _stopRequested(false),
-      _subscriptions(),
+      _subscriptionCount(0),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -42,17 +42,30 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _clientId(),
       _taskHandle(nullptr),
       _stopRequested(false),
-      _subscriptions(),
+      _subscriptionCount(0),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
+
+Mqtt::~Mqtt() {
+  // Stop the background task and wait for it to fully exit before releasing
+  // the mutex, so the task can never dereference this object after it is
+  // destroyed.
+  stopLoopTask();
+  if (_clientMutex != nullptr) {
+    vSemaphoreDelete(_clientMutex);
+    _clientMutex = nullptr;
+  }
+}
 
 bool Mqtt::begin() { return startLoopTask(); }
 
 bool Mqtt::startLoopTask() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
+  // Always (re)apply the broker address, even when a task is already running,
+  // so repeated begin() calls cannot leave a stale server/port in place.
+  _client.setServer(_server, _port);
   if (_taskHandle != nullptr) return !_stopRequested;
 
-  _client.setServer(_server, _port);
   _stopRequested = false;
   TaskHandle_t taskHandle = nullptr;
   if (xTaskCreate(loopTask, "mqttLoop", 4096, this, 3, &taskHandle) == pdPASS) {
@@ -63,19 +76,28 @@ bool Mqtt::startLoopTask() {
 }
 
 void Mqtt::stopLoopTask() {
-  RecursiveMutexGuard lock(_clientMutex);
-  if (!lock) return;
-  if (_taskHandle == nullptr) return;
+  TaskHandle_t handle = nullptr;
+  {
+    RecursiveMutexGuard lock(_clientMutex);
+    if (!lock) return;
+    if (_taskHandle == nullptr) return;
 
-  TaskHandle_t handle = _taskHandle;
-  if (handle == xTaskGetCurrentTaskHandle()) {
+    handle = _taskHandle;
+    if (handle == xTaskGetCurrentTaskHandle()) {
+      _stopRequested = true;
+      return;
+    }
+
     _stopRequested = true;
-    return;
+    // Keep _taskHandle set until the task signals exit in taskStopped(); release
+    // the mutex before waiting so the task can acquire it there.
   }
 
-  _taskHandle = nullptr;
-  _stopRequested = false;
-  vTaskDelete(handle);
+  // Wait for the background task to actually exit before returning, so callers
+  // (e.g. the destructor) can safely destroy the object afterwards.
+  while (_taskHandle != nullptr) {
+    vTaskDelay(10 / portTICK_PERIOD_MS);
+  }
 }
 
 bool Mqtt::reconnect() {
@@ -127,24 +149,26 @@ bool Mqtt::subscribe(const char* topic) {
   const size_t topicLength = strlen(topic);
   if (bufferSize < 9 || topicLength > bufferSize - 9) return false;
 
-  Subscription* subscription = nullptr;
-  for (Subscription& saved : _subscriptions) {
-    if (saved.topic == topic) {
-      subscription = &saved;
-      break;
-    }
+  size_t index = 0;
+  while (index < _subscriptionCount &&
+         _subscriptions[index].topic != topic) {
+    ++index;
   }
 
-  if (subscription == nullptr) {
-    _subscriptions.push_back({String(topic), false, false, 0});
-    subscription = &_subscriptions.back();
+  const bool found = index < _subscriptionCount;
+  if (!found) {
+    if (_subscriptionCount >= kMaxSubscriptions) return false;
+    index = _subscriptionCount;
+    _subscriptions[index] = Subscription{String(topic), false, false, 0};
+    ++_subscriptionCount;
   }
 
-  subscription->unsubscribePending = false;
+  Subscription& subscription = _subscriptions[index];
+  subscription.unsubscribePending = false;
   const bool connected = _client.connected();
-  subscription->packetSent = connected && _client.subscribe(topic);
-  subscription->retryAt = subscription->packetSent ? 0 : millis() + 1000;
-  return subscription->packetSent;
+  subscription.packetSent = connected && _client.subscribe(topic);
+  subscription.retryAt = subscription.packetSent ? 0 : millis() + 1000;
+  return subscription.packetSent;
 }
 
 bool Mqtt::unsubscribe(const char* topic) {
@@ -157,22 +181,28 @@ bool Mqtt::unsubscribe(const char* topic) {
   if (bufferSize < 9 || topicLength > bufferSize - 9) return false;
 
   size_t index = 0;
-  while (index < _subscriptions.size() &&
+  while (index < _subscriptionCount &&
          _subscriptions[index].topic != topic) {
     ++index;
   }
 
   if (!_client.connected()) {
-    if (index < _subscriptions.size()) {
-      _subscriptions.erase(_subscriptions.begin() + index);
+    if (index < _subscriptionCount) {
+      for (size_t move = index + 1; move < _subscriptionCount; ++move) {
+        _subscriptions[move - 1] = _subscriptions[move];
+      }
+      --_subscriptionCount;
     }
     return false;
   }
 
   const bool packetSent = _client.unsubscribe(topic);
-  if (index == _subscriptions.size()) return packetSent;
+  if (index == _subscriptionCount) return packetSent;
   if (packetSent) {
-    _subscriptions.erase(_subscriptions.begin() + index);
+    for (size_t move = index + 1; move < _subscriptionCount; ++move) {
+      _subscriptions[move - 1] = _subscriptions[move];
+    }
+    --_subscriptionCount;
   } else {
     Subscription& subscription = _subscriptions[index];
     subscription.packetSent = false;
@@ -186,9 +216,9 @@ bool Mqtt::markSubscriptionsPending() {
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
 
-  for (Subscription& subscription : _subscriptions) {
-    subscription.packetSent = false;
-    subscription.retryAt = 0;
+  for (size_t index = 0; index < _subscriptionCount; ++index) {
+    _subscriptions[index].packetSent = false;
+    _subscriptions[index].retryAt = 0;
   }
 
   return true;
@@ -200,12 +230,15 @@ bool Mqtt::restoreSubscriptions() {
 
   bool allPacketsSent = _client.connected();
   if (allPacketsSent) {
-    for (size_t index = 0; index < _subscriptions.size();) {
+    for (size_t index = 0; index < _subscriptionCount;) {
       Subscription& subscription = _subscriptions[index];
       if (subscription.unsubscribePending) {
         if (static_cast<long>(millis() - subscription.retryAt) >= 0) {
           if (_client.unsubscribe(subscription.topic.c_str())) {
-            _subscriptions.erase(_subscriptions.begin() + index);
+            for (size_t move = index + 1; move < _subscriptionCount; ++move) {
+              _subscriptions[move - 1] = _subscriptions[move];
+            }
+            --_subscriptionCount;
             continue;
           }
           subscription.retryAt = millis() + 1000;
@@ -233,7 +266,7 @@ int Mqtt::state() {
   return lock ? _client.state() : MQTT_DISCONNECTED;
 }
 
-void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE) {
+void Mqtt::setCallback(MQTT_CALLBACK_SIGNATURE callback) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _client.setCallback(callback);
 }
