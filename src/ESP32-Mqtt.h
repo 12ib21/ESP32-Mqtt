@@ -30,7 +30,7 @@ class Mqtt {
   bool publish(const char* topic, const uint8_t* payload, size_t length,
                bool retain = false);
 
-  bool subscribe(const char* topic);
+  bool subscribe(const char* topic, uint8_t qos = 0);
   bool unsubscribe(const char* topic);
   int state();
   void setCallback(MQTT_CALLBACK_SIGNATURE);
@@ -56,6 +56,13 @@ class Mqtt {
   // new interval takes effect on the next reconnect attempt.
   void setReconnectInterval(unsigned long milliseconds);
 
+  // Sets whether the broker starts a clean session on connect. When `true`
+  // (default), the broker does not remember subscriptions or queued messages
+  // across disconnects. When `false`, the broker resumes the session and
+  // delivers missed messages on reconnect. Call before begin() or anytime;
+  // takes effect on the next (re)connect.
+  void setCleanSession(bool cleanSession);
+
  private:
   // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
   // library works reliably on Arduino builds where exceptions are disabled.
@@ -65,6 +72,7 @@ class Mqtt {
 
   struct Subscription {
     String topic;
+    uint8_t qos;
     bool packetSent;
     bool unsubscribePending;
     unsigned long retryAt;
@@ -96,6 +104,9 @@ class Mqtt {
 
   // Reconnect interval
   unsigned long _reconnectInterval;
+
+  // Clean session flag
+  bool _cleanSession;
 
   bool markSubscriptionsPending();
   bool restoreSubscriptions();

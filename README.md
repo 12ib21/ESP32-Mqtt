@@ -116,14 +116,55 @@ If no ID is set, the Wi-Fi MAC address is used when connecting.
   `length` bytes. The payload is not required to be null-terminated, so this
   works for structs, sensor readings, or any binary data. The retain flag
   defaults to `false`.
-- `subscribe(topic)` remembers the topic. When connected, it attempts to send
+
+### Publish QoS limitation
+
+All `publish()` overloads send at **QoS 0 (at most once)**. PubSubClient 2.8.0
+does not expose a `qos` parameter on its `publish()` methods, so the wrapper
+inherits this limitation. Messages are sent once and not retransmitted if the
+broker is unreachable; if guaranteed delivery is required, use QoS on the
+subscriber side or switch to an MQTT client that exposes QoS on publish.
+
+QoS is available in other parts of the API:
+- `setWill(topic, payload, retain, qos)` accepts a QoS for the Last Will
+- `subscribe(topic, qos)` accepts a QoS for subscriptions (see below)
+- Incoming publishes at QoS 1 and 2 are received by your callback normally
+
+### MQTT QoS levels
+
+MQTT defines three Quality of Service levels for message delivery:
+
+| QoS | Guarantee | Duplicates possible? | Best for |
+|-----|-----------|---------------------|----------|
+| **0** — At most once | Sent once, no retry | No | High-frequency telemetry where occasional loss is acceptable (sensor readings, status updates) |
+| **1** — At least once | Retried until acknowledged | Yes | Control messages where delivery matters more than exact-once; receiver must handle duplicates idempotently |
+| **2** — Exactly once | Four-step handshake ensures delivery once | No | Critical commands where acting twice is harmful (actuate a relay, trigger an alarm) |
+
+Higher QoS levels cost more bandwidth, latency, and RAM due to acknowledgment
+handshakes and message-state tracking.
+
+- `subscribe(topic, qos)` subscribes with the given QoS level. The default is
+  QoS 0. When the connection drops and reconnects, remembered subscriptions are
+  restored at their original QoS. Call `subscribe()` again after rebooting the
+  ESP32; the library does not persist subscriptions across reboots.
+- `setCleanSession(cleanSession)` controls whether the broker starts a clean
+  session on connect. When `true` (default), the broker does not remember
+  subscriptions or queued messages across disconnects. When `false`, the broker
+  resumes the session and delivers missed messages on reconnect. Call before
+  `begin()` or anytime; takes effect on the next (re)connect. Clean session is
+  only honored when a Last Will is configured, as PubSubClient 2.8.0 only
+  exposes the clean-session flag on its will-aware `connect()` overloads.
+
+- `subscribe(topic, qos)` remembers the topic and subscribes with the given
+  QoS level (0, 1, or 2; defaults to 0). When connected, it attempts to send
   the subscription immediately and returns whether that packet was sent. If
   disconnected, it returns `false` but keeps the topic for the next connection.
-  Remembered topics are restored after reconnects; call `subscribe()` again
-  after rebooting the ESP32. This restores subscriptions only; messages sent
-  while disconnected are not replayed by the library. Failed attempts are
-  retried with a one-second delay. PubSubClient does not expose the broker's
-  SUBACK result, so a successful return does not confirm broker authorization.
+  Remembered topics are restored after reconnects at their original QoS; call
+  `subscribe()` again after rebooting the ESP32. This restores subscriptions
+  only; messages sent while disconnected are not replayed by the library.
+  Failed attempts are retried with a one-second delay. PubSubClient does not
+  expose the broker's SUBACK result, so a successful return does not confirm
+  broker authorization.
 - `unsubscribe(topic)` sends an unsubscribe packet when connected and removes
   the topic from the local registry. It returns whether the packet was sent;
   when disconnected, it removes the local entry and returns `false`.

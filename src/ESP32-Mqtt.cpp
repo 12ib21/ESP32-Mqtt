@@ -36,6 +36,7 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _connectionStateCallback(nullptr),
       _wasConnected(false),
       _reconnectInterval(5000),
+      _cleanSession(true),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -55,6 +56,7 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _connectionStateCallback(nullptr),
       _wasConnected(false),
       _reconnectInterval(5000),
+      _cleanSession(true),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::~Mqtt() {
@@ -124,7 +126,7 @@ bool Mqtt::reconnect() {
     if (_user != nullptr && _password != nullptr) {
       connected = _client.connect(_clientId.c_str(), _user, _password,
                                   _willTopic.c_str(), _willQos, _willRetain,
-                                  _willPayload.c_str());
+                                  _willPayload.c_str(), _cleanSession);
     } else {
       connected = _client.connect(_clientId.c_str(), _willTopic.c_str(),
                                   _willQos, _willRetain,
@@ -176,7 +178,7 @@ bool Mqtt::publish(const char* topic, const uint8_t* payload, size_t length,
   return lock && _client.publish(topic, payload, length, retain);
 }
 
-bool Mqtt::subscribe(const char* topic) {
+bool Mqtt::subscribe(const char* topic, uint8_t qos) {
   if (topic == nullptr || topic[0] == '\0') return false;
   RecursiveMutexGuard lock(_clientMutex);
   if (!lock) return false;
@@ -195,14 +197,14 @@ bool Mqtt::subscribe(const char* topic) {
   if (!found) {
     if (_subscriptionCount >= kMaxSubscriptions) return false;
     index = _subscriptionCount;
-    _subscriptions[index] = Subscription{String(topic), false, false, 0};
+    _subscriptions[index] = Subscription{String(topic), qos, false, false, 0};
     ++_subscriptionCount;
   }
 
   Subscription& subscription = _subscriptions[index];
   subscription.unsubscribePending = false;
   const bool connected = _client.connected();
-  subscription.packetSent = connected && _client.subscribe(topic);
+  subscription.packetSent = connected && _client.subscribe(topic, qos);
   subscription.retryAt = subscription.packetSent ? 0 : millis() + 1000;
   return subscription.packetSent;
 }
@@ -286,7 +288,8 @@ bool Mqtt::restoreSubscriptions() {
 
       if (!subscription.packetSent &&
           static_cast<long>(millis() - subscription.retryAt) >= 0) {
-        subscription.packetSent = _client.subscribe(subscription.topic.c_str());
+        subscription.packetSent =
+            _client.subscribe(subscription.topic.c_str(), subscription.qos);
         subscription.retryAt = subscription.packetSent ? 0 : millis() + 1000;
       }
       allPacketsSent = allPacketsSent && subscription.packetSent;
@@ -327,6 +330,11 @@ void Mqtt::clearWill() {
 void Mqtt::setReconnectInterval(unsigned long milliseconds) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _reconnectInterval = milliseconds;
+}
+
+void Mqtt::setCleanSession(bool cleanSession) {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (lock) _cleanSession = cleanSession;
 }
 
 void Mqtt::setConnectionStateCallback(ConnectionStateCallback callback) {

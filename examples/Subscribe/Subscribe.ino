@@ -57,7 +57,10 @@ void loop() {
   static bool subscriptionRequested = false;
   if (!subscriptionRequested && mqtt.connected()) {
     subscriptionRequested = true;
-    if (mqtt.subscribe(MQTT_TOPIC)) {
+    // Subscribe at QoS 1 so the broker retries until the subscription is
+    // acknowledged. Use QoS 0 for non-critical topics, QoS 2 for commands
+    // that must be acted on exactly once.
+    if (mqtt.subscribe(MQTT_TOPIC, 1)) {
       Serial.print("Subscribed to topic: ");
       Serial.println(MQTT_TOPIC);
     } else {
