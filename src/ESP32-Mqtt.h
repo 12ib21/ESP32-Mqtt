@@ -72,6 +72,18 @@ class Mqtt {
   // reconnect()). Useful for showing a "connecting…" state in UI code.
   bool isConnecting();
 
+  // Sets the FreeRTOS stack size (in bytes) for the background MQTT task.
+  // Defaults to 4096. Increase if your callback does heavy work (JSON parsing,
+  // extensive Serial printing, etc.). Must be called before begin().
+  void setTaskStackSize(size_t stackSize);
+
+  // Passthroughs to configure PubSubClient internals. Call before begin() for
+  // setBufferSize(); setKeepAlive() and setSocketTimeout() can be changed at
+  // any time but only take effect on the next (re)connect.
+  bool setBufferSize(uint16_t size);
+  bool setKeepAlive(uint16_t seconds);
+  bool setSocketTimeout(uint16_t seconds);
+
  private:
   // Fixed cap on remembered subscriptions. Heap allocation is avoided so the
   // library works reliably on Arduino builds where exceptions are disabled.
@@ -119,6 +131,9 @@ class Mqtt {
 
   // True while reconnect() is actively attempting a connect().
   bool _connecting;
+
+  // Stack size (bytes) for the background MQTT task.
+  size_t _taskStackSize;
 
   bool markSubscriptionsPending();
   bool restoreSubscriptions();

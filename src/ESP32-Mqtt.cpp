@@ -38,6 +38,7 @@ Mqtt::Mqtt(const char* server, uint16_t port)
       _reconnectInterval(5000),
       _cleanSession(true),
       _connecting(false),
+      _taskStackSize(4096),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
@@ -59,6 +60,7 @@ Mqtt::Mqtt(const char* server, uint16_t port, const char* user,
       _reconnectInterval(5000),
       _cleanSession(true),
       _connecting(false),
+      _taskStackSize(4096),
       _clientMutex(xSemaphoreCreateRecursiveMutex()) {}
 
 Mqtt::~Mqtt() {
@@ -84,7 +86,7 @@ bool Mqtt::startLoopTask() {
 
   _stopRequested = false;
   TaskHandle_t taskHandle = nullptr;
-  if (xTaskCreate(loopTask, "mqttLoop", 4096, this, 3, &taskHandle) == pdPASS) {
+  if (xTaskCreate(loopTask, "mqttLoop", _taskStackSize, this, 3, &taskHandle) == pdPASS) {
     _taskHandle = taskHandle;
     return true;
   }
@@ -345,6 +347,35 @@ void Mqtt::setReconnectInterval(unsigned long milliseconds) {
 void Mqtt::setCleanSession(bool cleanSession) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _cleanSession = cleanSession;
+}
+
+bool Mqtt::isConnecting() {
+  RecursiveMutexGuard lock(_clientMutex);
+  return lock && _connecting;
+}
+
+void Mqtt::setTaskStackSize(size_t stackSize) {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (lock) _taskStackSize = stackSize;
+}
+
+bool Mqtt::setBufferSize(uint16_t size) {
+  RecursiveMutexGuard lock(_clientMutex);
+  return lock && _client.setBufferSize(size);
+}
+
+bool Mqtt::setKeepAlive(uint16_t seconds) {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (!lock) return false;
+  _client.setKeepAlive(seconds);
+  return true;
+}
+
+bool Mqtt::setSocketTimeout(uint16_t seconds) {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (!lock) return false;
+  _client.setSocketTimeout(seconds);
+  return true;
 }
 
 void Mqtt::setConnectionStateCallback(ConnectionStateCallback callback) {
