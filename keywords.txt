@@ -25,3 +25,6 @@ subscribe	KEYWORD2
 unsubscribe	KEYWORD2
 state	KEYWORD2
 setCallback	KEYWORD2
+setWill	KEYWORD2
+clearWill	KEYWORD2
+setConnectionStateCallback	KEYWORD2
