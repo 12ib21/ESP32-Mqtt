@@ -34,6 +34,11 @@ class Mqtt {
   bool setWill(const char* topic, const char* payload, bool retain = false,
                uint8_t qos = 0);
 
+  // Clears a previously set Last Will and Testament. After calling this, no
+  // will is sent to the broker on the next (re)connect. Safe to call at any
+  // time; calling it before setWill() is a no-op.
+  void clearWill();
+
   // Connection state change callback: fired whenever the broker connection
   // transitions between connected and disconnected.
   typedef void (*ConnectionStateCallback)(bool connected);

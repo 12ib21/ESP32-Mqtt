@@ -301,6 +301,17 @@ bool Mqtt::setWill(const char* topic, const char* payload, bool retain,
   return true;
 }
 
+void Mqtt::clearWill() {
+  RecursiveMutexGuard lock(_clientMutex);
+  if (lock) {
+    _willTopic = "";
+    _willPayload = "";
+    _willRetain = false;
+    _willQos = 0;
+    _willSet = false;
+  }
+}
+
 void Mqtt::setConnectionStateCallback(ConnectionStateCallback callback) {
   RecursiveMutexGuard lock(_clientMutex);
   if (lock) _connectionStateCallback = callback;
