@@ -27,6 +27,11 @@ void setup() {
   }
   Serial.println("\nWi-Fi connected");
 
+  // Set a Last Will and Testament: if this device disconnects ungracefully,
+  // the broker will publish "offline" to the will topic so other clients can
+  // detect it. Set before begin() so it takes effect on first connect.
+  mqtt.setWill("esp32-mqtt-demo/status", "offline", true, 0);
+
   // The client task will connect using the configured MQTT credentials.
   if (!mqtt.begin()) {
     Serial.println("Failed to start MQTT loop task");

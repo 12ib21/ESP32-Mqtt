@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Cache PlatformIO packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: ${{ runner.os }}-platformio-${{ hashFiles('library.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-platformio-
+
+      - name: Install PlatformIO
+        run: pip install platformio
+
+      - name: Build all examples
+        run: |
+          mkdir -p ci-build/src
+          cp src/ESP32-Mqtt.h ci-build/src/
+          cp src/ESP32-Mqtt.cpp ci-build/src/
+
+          cat > ci-build/platformio.ini << 'EOF'
+          [platformio]
+          default_envs = esp32dev
+
+          [env:esp32dev]
+          platform = espressif32
+          board = esp32dev
+          framework = arduino
+          lib_deps =
+            knolleary/PubSubClient@^2.8.0
+          EOF
+
+          for example in Publish Subscribe Password LWT Binary; do
+            echo "=== Building $example ==="
+            cp "examples/$example/$example.ino" ci-build/src/main.cpp
+            cd ci-build
+            platformio run --environment esp32dev
+            cd ..
+            rm -f ci-build/src/main.cpp
+          done

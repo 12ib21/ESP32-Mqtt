@@ -23,6 +23,14 @@ void onMessage(char* topic, byte* payload, unsigned int length) {
   Serial.println();
 }
 
+// Fired whenever the broker connection transitions between connected and
+// disconnected. Use it to react to connection state changes (e.g. toggle an
+// LED, pause publishing, or re-subscribe to topics).
+void onConnectionStateChange(bool connected) {
+  Serial.print("MQTT connection state: ");
+  Serial.println(connected ? "CONNECTED" : "DISCONNECTED");
+}
+
 void setup() {
   Serial.begin(115200);
 
@@ -35,6 +43,8 @@ void setup() {
   Serial.println("\nWi-Fi connected");
 
   mqtt.setCallback(onMessage);
+  // Get notified when the broker connection comes up or goes down.
+  mqtt.setConnectionStateCallback(onConnectionStateChange);
   // Starts the background MQTT loop and automatic reconnect attempts.
   if (!mqtt.begin()) {
     Serial.println("Failed to start MQTT loop task");
@@ -47,7 +57,10 @@ void loop() {
   static bool subscriptionRequested = false;
   if (!subscriptionRequested && mqtt.connected()) {
     subscriptionRequested = true;
-    if (mqtt.subscribe(MQTT_TOPIC)) {
+    // Subscribe at QoS 1 so the broker retries until the subscription is
+    // acknowledged. Use QoS 0 for non-critical topics, QoS 2 for commands
+    // that must be acted on exactly once.
+    if (mqtt.subscribe(MQTT_TOPIC, 1)) {
       Serial.print("Subscribed to topic: ");
       Serial.println(MQTT_TOPIC);
     } else {
