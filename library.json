@@ -1,6 +1,6 @@
 {
   "name": "ESP32-Mqtt",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "ESP32 MQTT client with automatic reconnection and subscription recovery",
   "keywords": "mqtt, pubsub, iot, esp32, wifi, last-will, retain, connection-state",
   "repository": {
@@ -19,8 +19,51 @@
   "dependencies": {
     "knolleary/PubSubClient": "^2.8.0"
   },
+  "examples": [
+    {
+      "name": "Binary",
+      "base": "examples/Binary",
+      "files": ["Binary.ino"]
+    },
+    {
+      "name": "Password",
+      "base": "examples/Password",
+      "files": ["Password.ino"]
+    },
+    {
+      "name": "Subscribe",
+      "base": "examples/Subscribe",
+      "files": ["Subscribe.ino"]
+    },
+    {
+      "name": "Complete",
+      "base": "examples/Complete",
+      "files": ["Complete.ino"]
+    },
+    {
+      "name": "Advanced",
+      "base": "examples/Advanced",
+      "files": ["Advanced.ino"]
+    },
+    {
+      "name": "LWT",
+      "base": "examples/LWT",
+      "files": ["LWT.ino"]
+    },
+    {
+      "name": "Publish",
+      "base": "examples/Publish",
+      "files": ["Publish.ino"]
+    }
+  ],
   "export": {
-    "include": "src",
-    "examples": "examples/*"
+    "include": [
+      "src/*.cpp",
+      "src/*.h",
+      "examples/*/*.ino",
+      "library.properties",
+      "LICENSE",
+      "README.md"
+    ]
   }
 }
